@@ -7,8 +7,9 @@ final class QuickLookPlaybackTests: XCTestCase {
     /// Exercise the exact software-render path used across Finder's remote-view
     /// boundary, with containers that AVFoundation cannot normally preview.
     func testPreviewDecodesSeeksAndReplacesMKVAndWebM() async throws {
-        let tool = try XCTUnwrap(ExternalThumbnailRenderer.locateTool())
-        guard case .ffmpeg(let ffmpeg) = tool else { throw XCTSkip("Requires ffmpeg") }
+        guard case .ffmpeg(let ffmpeg)? = ExternalThumbnailRenderer.locateTool() else {
+            throw XCTSkip("ffmpeg is not installed in this environment.")
+        }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }

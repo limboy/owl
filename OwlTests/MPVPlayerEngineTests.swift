@@ -660,16 +660,19 @@ final class MPVPlayerEngineTests: XCTestCase {
             : ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
         let process = Process()
         process.executableURL = ffmpeg
-        process.arguments = [
-            "-nostdin",
-            "-hide_banner",
-            "-loglevel", "error",
-            "-f", "lavfi",
-        ] + source + audioInput + chapterInput + [
-            "-t", String(duration),
-        ] + codec + (includesAudio && !audioOnly ? ["-c:a", "aac"] : []) + [
-            url.path,
-        ]
+        // Built up a piece at a time: as one chain of `+`, this is more than
+        // the older compiler on CI can type-check in reasonable time.
+        var arguments = ["-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi"]
+        arguments += source
+        arguments += audioInput
+        arguments += chapterInput
+        arguments += ["-t", String(duration)]
+        arguments += codec
+        if includesAudio, !audioOnly {
+            arguments += ["-c:a", "aac"]
+        }
+        arguments.append(url.path)
+        process.arguments = arguments
         process.standardError = FileHandle.nullDevice
         try process.run()
         process.waitUntilExit()
