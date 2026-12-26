@@ -35,6 +35,15 @@ final class PreviewViewController: NSViewController, @preconcurrency QLPreviewin
     private var hideControls: DispatchWorkItem?
     private var appliedAspectRatio: Double?
     private var pendingCompletion: (@Sendable (Error?) -> Void)?
+    /// Whether the view is on screen. Until then its window is a leftover: it
+    /// has the frame and level of whatever Quick Look last showed in it.
+    private var hasAppeared = false
+    /// Whether this is the Space-bar panel rather than Finder's preview
+    /// column or pane, which only shows a still until asked to play. Settled
+    /// once on screen, so resizing the panel afterwards doesn't change it.
+    private var isInQuickLookPanel = false
+    /// Whether this video has yet to be started on its own, which happens once.
+    private var awaitsAutoplay = false
 
     override func loadView() {
         let root = PreviewRootView(frame: NSRect(x: 0, y: 0, width: 800, height: 450))
@@ -172,6 +181,7 @@ final class PreviewViewController: NSViewController, @preconcurrency QLPreviewin
             // as the panel appears. Decoding errors appear in the view rather
             // than failing the preview.
             pendingCompletion = handler
+            awaitsAutoplay = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 guard let self, generation == currentGeneration else { return }
                 completePreparation()
@@ -185,41 +195,57 @@ final class PreviewViewController: NSViewController, @preconcurrency QLPreviewin
 
     override func viewDidDisappear() {
         super.viewDidDisappear()
+        isInQuickLookPanel = false
+        hasAppeared = false
         tearDown()
     }
 
     override func viewDidLayout() {
         super.viewDidLayout()
+        startPlaybackIfReady()
         updateControlsPresentation()
     }
 
     override func viewDidAppear() {
         super.viewDidAppear()
+        hasAppeared = true
+        startPlaybackIfReady()
         updateControlsPresentation()
     }
 
-    private func completePreparation(startingPlayback: Bool = true) {
+    private func completePreparation() {
         guard let completion = pendingCompletion else { return }
         pendingCompletion = nil
-        if startingPlayback, state.errorMessage == nil, isInQuickLookPanel { engine?.setPaused(false) }
         completion(nil)
+        startPlaybackIfReady()
     }
 
-    /// Whether this is the Space-bar panel rather than Finder's preview
-    /// column or pane, which only shows a still until asked to play.
-    ///
-    /// Both host the same extension in the same kind of window, and nothing
-    /// says which is which. The panel, though, takes the size asked for in
-    /// `preferredContentSize`, while Finder's preview keeps the shape of its
-    /// column whatever the video's.
-    private var isInQuickLookPanel: Bool {
-        guard let size = view.window?.frame.size else { return false }
-        return abs(size.width - preferredContentSize.width) < 2
-            && abs(size.height - preferredContentSize.height) < 2
+    /// Starts the video once it is both prepared and on screen. Quick Look
+    /// shows the panel only after preparation completes, but may also hand a
+    /// new file to a view already showing, so either can come last.
+    private func startPlaybackIfReady() {
+        identifyHost()
+        guard awaitsAutoplay, pendingCompletion == nil, isInQuickLookPanel else { return }
+        awaitsAutoplay = false
+        if state.errorMessage == nil { engine?.setPaused(false) }
+    }
+
+    /// Every host shows the same extension in the same kind of window, and
+    /// nothing says which is which, but only the panel both floats above other
+    /// windows and is about as large as `preferredContentSize` asks. Finder's
+    /// own windows don't float; its inspector and open dialogs do, but keep a
+    /// narrow preview whatever the video's shape. The panel can miss the size
+    /// a little: it has a minimum width and has to fit the screen.
+    private func identifyHost() {
+        guard hasAppeared, !isInQuickLookPanel, let window = view.window else { return }
+        isInQuickLookPanel = window.level.rawValue > NSWindow.Level.normal.rawValue
+            && window.frame.width >= preferredContentSize.width * 0.8
+            && window.frame.height >= preferredContentSize.height * 0.8
     }
 
     private func tearDown() {
-        completePreparation(startingPlayback: false)
+        awaitsAutoplay = false
+        completePreparation()
         hideControls?.cancel()
         hideControls = nil
         renderer?.stop()

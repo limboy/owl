@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- Fix Space bar previews of MKV, WebM and other formats often opening paused; they now start playing every time, full-screen previews included
+- Show the full control bar when previewing portrait videos, and keep it when the preview is resized
 
 ## [1.10.1] - 2026-11-24
 - Give the player's control bar a frosted look like QuickTime's, narrower on wide windows, with a white timeline
