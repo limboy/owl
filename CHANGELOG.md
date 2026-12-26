@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+
+## [1.10.2] - 2026-12-26
 - Fix Space bar previews of MKV, WebM and other formats often opening paused; they now start playing every time, full-screen previews included
 - Show the full control bar when previewing portrait videos, and keep it when the preview is resized
 
